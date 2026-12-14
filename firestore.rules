@@ -1,0 +1,29 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only these logged-in accounts can add/edit/delete.
+    // ⚠️ Replace with the admin email(s) you create in Firebase Authentication.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['imalallawmkima7@gmail.com'];
+    }
+
+    // Everyone can read (the quiz is public), only admins can write.
+    match /questions/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /members/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Everything else is locked.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
