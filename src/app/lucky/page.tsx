@@ -17,7 +17,12 @@ export default function LuckyPage() {
   const [winners, setWinners] = useState<Member[]>([]);
   const [excludeWinners, setExcludeWinners] = useState(true);
   const [burst, setBurst] = useState(0);
-  const slot = useSlot<Member>(110, 5000);
+  // Row height scales with the screen (3 rows ≈ 60% of the window height).
+  const [itemHeight, setItemHeight] = useState(160);
+  useEffect(() => {
+    setItemHeight(Math.round(Math.min(240, Math.max(120, window.innerHeight * 0.2))));
+  }, []);
+  const slot = useSlot<Member>(itemHeight, 5000);
   const { init, spin, spinning, result } = slot;
 
   useEffect(() => {
@@ -95,7 +100,7 @@ export default function LuckyPage() {
 
       <div className="lucky-layout">
         <div className="slot-stage">
-          <div className={`machine ${spinning ? "spinning" : ""}`}>
+          <div className={`machine wide ${spinning ? "spinning" : ""}`}>
             <div className="lights">
               {Array.from({ length: 12 }, (_, i) => (
                 <span key={i} />
