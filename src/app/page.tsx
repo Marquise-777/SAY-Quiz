@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const GAMES = [
   { href: "/quiz", emoji: "❓", title: "Quiz", desc: "Questions with 4 options. Reveal the answer together." },
+  { href: "/emoji", emoji: "🧩", title: "Emoji Puzzle", desc: "Guess the Bible story, carol or song from emojis." },
   { href: "/animal", emoji: "🎰", title: "Animal Slot", desc: "Press S to spin and get a random animal." },
   { href: "/lucky", emoji: "🎁", title: "Lucky Member", desc: "Spin to pick a lucky member from the list." },
 ];

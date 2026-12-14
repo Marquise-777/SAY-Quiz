@@ -16,6 +16,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /emojiPuzzles/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /members/{id} {
       allow read: if true;
       allow write: if isAdmin();

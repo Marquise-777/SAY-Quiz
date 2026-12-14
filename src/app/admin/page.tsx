@@ -4,25 +4,32 @@ import { useEffect, useState, type FormEvent } from "react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { firebaseConfigured, getAuthClient } from "@/lib/firebase";
 import {
+  addEmojiPuzzles,
   addMembers,
   addQuestion,
   deleteAllMembers,
+  deleteEmojiPuzzle,
   deleteMember,
   deleteQuestion,
+  subscribeEmojiPuzzles,
   subscribeMembers,
   subscribeQuestions,
+  updateEmojiPuzzle,
   updateQuestion,
+  type EmojiPuzzle,
+  type EmojiPuzzleInput,
   type Member,
   type Question,
   type QuestionInput,
 } from "@/lib/data";
+import { SAMPLE_EMOJI_PUZZLES } from "@/lib/emojiSamples";
 import SetupNotice from "@/components/SetupNotice";
 
 const LETTERS = ["A", "B", "C", "D"];
 
 export default function AdminPage() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [tab, setTab] = useState<"questions" | "members">("questions");
+  const [tab, setTab] = useState<"questions" | "emoji" | "members">("questions");
 
   useEffect(() => {
     if (!firebaseConfigured) return;
@@ -49,12 +56,17 @@ export default function AdminPage() {
         <button className={`tab ${tab === "questions" ? "active" : ""}`} onClick={() => setTab("questions")}>
           ❓ Questions
         </button>
+        <button className={`tab ${tab === "emoji" ? "active" : ""}`} onClick={() => setTab("emoji")}>
+          🧩 Emoji Puzzles
+        </button>
         <button className={`tab ${tab === "members" ? "active" : ""}`} onClick={() => setTab("members")}>
           👥 Members
         </button>
       </div>
 
-      {tab === "questions" ? <QuestionsAdmin /> : <MembersAdmin />}
+      {tab === "questions" && <QuestionsAdmin />}
+      {tab === "emoji" && <EmojiAdmin />}
+      {tab === "members" && <MembersAdmin />}
     </div>
   );
 }
@@ -228,6 +240,154 @@ function QuestionsAdmin() {
                   Edit
                 </button>
                 <button className="btn small" onClick={() => remove(q)}>
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Emoji puzzles ----------------
+
+const EMPTY_EMOJI: EmojiPuzzleInput = { emojis: "", answer: "", hint: "" };
+
+function EmojiAdmin() {
+  const [puzzles, setPuzzles] = useState<EmojiPuzzle[]>([]);
+  const [form, setForm] = useState<EmojiPuzzleInput>(EMPTY_EMOJI);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => subscribeEmojiPuzzles(setPuzzles, (e) => setError(e.message)), []);
+
+  const reset = () => {
+    setForm(EMPTY_EMOJI);
+    setEditingId(null);
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = { emojis: form.emojis.trim(), answer: form.answer.trim(), hint: form.hint.trim() };
+    if (!clean.emojis || !clean.answer) {
+      setError("Fill in the emojis and the answer.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      if (editingId) await updateEmojiPuzzle(editingId, clean);
+      else await addEmojiPuzzles([clean]);
+      reset();
+    } catch (err) {
+      setError(`Save failed: ${(err as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadSamples = async () => {
+    const existing = new Set(puzzles.map((p) => p.answer.toLowerCase()));
+    const fresh = SAMPLE_EMOJI_PUZZLES.filter((p) => !existing.has(p.answer.toLowerCase()));
+    if (!fresh.length) {
+      setError("All sample puzzles are already added.");
+      return;
+    }
+    if (!confirm(`Add ${fresh.length} sample puzzles?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await addEmojiPuzzles(fresh);
+    } catch (err) {
+      setError(`Save failed: ${(err as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const edit = (p: EmojiPuzzle) => {
+    setEditingId(p.id);
+    setForm({ emojis: p.emojis, answer: p.answer, hint: p.hint });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const remove = async (p: EmojiPuzzle) => {
+    if (!confirm(`Delete this puzzle?\n\n${p.emojis} = ${p.answer}`)) return;
+    try {
+      await deleteEmojiPuzzle(p.id);
+      if (editingId === p.id) reset();
+    } catch (err) {
+      setError(`Delete failed: ${(err as Error).message}`);
+    }
+  };
+
+  return (
+    <div className="admin-grid">
+      <form className="card form-stack" onSubmit={submit}>
+        <h3 style={{ margin: 0 }}>{editingId ? "✏️ Edit puzzle" : "➕ New emoji puzzle"}</h3>
+        <div>
+          <label>Emojis</label>
+          <input
+            type="text"
+            value={form.emojis}
+            onChange={(e) => setForm({ ...form, emojis: e.target.value })}
+            placeholder="👶⭐🐑🐫"
+            style={{ fontSize: 28 }}
+          />
+          <p className="muted" style={{ margin: "6px 0 0", fontSize: 13 }}>
+            Tip: press <span className="kbd">Win</span>+<span className="kbd">.</span> (Windows) or{" "}
+            <span className="kbd">Ctrl</span>+<span className="kbd">.</span> (Linux) to open the emoji picker, or copy from
+            emojipedia.org.
+          </p>
+        </div>
+        <div>
+          <label>Answer</label>
+          <input type="text" value={form.answer} onChange={(e) => setForm({ ...form, answer: e.target.value })} placeholder="The Nativity" />
+        </div>
+        <div>
+          <label>Hint (optional)</label>
+          <input type="text" value={form.hint} onChange={(e) => setForm({ ...form, hint: e.target.value })} placeholder="Christmas story" />
+        </div>
+        {error && <div className="error">{error}</div>}
+        <div className="row">
+          <button className="btn green" disabled={busy}>
+            {busy ? "Saving…" : editingId ? "Update" : "Add puzzle"}
+          </button>
+          {editingId && (
+            <button type="button" className="btn ghost" onClick={reset}>
+              Cancel
+            </button>
+          )}
+        </div>
+        <hr style={{ border: "none", borderTop: "1px solid #eadfc8", width: "100%" }} />
+        <button type="button" className="btn gold" onClick={loadSamples} disabled={busy}>
+          ✨ Load {SAMPLE_EMOJI_PUZZLES.length} sample puzzles
+        </button>
+      </form>
+
+      <div>
+        <h3 style={{ marginTop: 0 }}>All puzzles ({puzzles.length})</h3>
+        <div className="q-list">
+          {puzzles.length === 0 && <p className="muted">No puzzles yet.</p>}
+          {puzzles.map((p, n) => (
+            <div className="card q-item row" key={p.id} style={{ justifyContent: "space-between" }}>
+              <div>
+                <div style={{ fontSize: 30 }}>{p.emojis}</div>
+                <div>
+                  <b>
+                    {n + 1}. {p.answer}
+                  </b>
+                  {p.hint && <span className="muted"> · {p.hint}</span>}
+                </div>
+              </div>
+              <div className="row">
+                <button className="btn small green" onClick={() => edit(p)}>
+                  Edit
+                </button>
+                <button className="btn small" onClick={() => remove(p)}>
                   Delete
                 </button>
               </div>

@@ -63,6 +63,46 @@ export function deleteQuestion(id: string) {
   return deleteDoc(doc(getDb(), "questions", id));
 }
 
+// ---------- Emoji puzzles ----------
+
+export type EmojiPuzzle = { id: string; emojis: string; answer: string; hint: string };
+export type EmojiPuzzleInput = Omit<EmojiPuzzle, "id">;
+
+export function subscribeEmojiPuzzles(
+  onData: (p: EmojiPuzzle[]) => void,
+  onError?: (e: Error) => void
+) {
+  const q = query(collection(getDb(), "emojiPuzzles"), orderBy("createdAt", "asc"));
+  return onSnapshot(
+    q,
+    (snap) =>
+      onData(
+        snap.docs.map((d) => {
+          const data = d.data();
+          return { id: d.id, emojis: data.emojis ?? "", answer: data.answer ?? "", hint: data.hint ?? "" };
+        })
+      ),
+    onError
+  );
+}
+
+export async function addEmojiPuzzles(items: EmojiPuzzleInput[]) {
+  const db = getDb();
+  const batch = writeBatch(db);
+  for (const p of items) {
+    batch.set(doc(collection(db, "emojiPuzzles")), { ...p, createdAt: serverTimestamp() });
+  }
+  await batch.commit();
+}
+
+export function updateEmojiPuzzle(id: string, input: EmojiPuzzleInput) {
+  return updateDoc(doc(getDb(), "emojiPuzzles", id), { ...input });
+}
+
+export function deleteEmojiPuzzle(id: string) {
+  return deleteDoc(doc(getDb(), "emojiPuzzles", id));
+}
+
 // ---------- Members ----------
 
 export function subscribeMembers(
